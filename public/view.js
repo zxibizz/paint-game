@@ -71,11 +71,12 @@ function blob(ctx, cells, w, S, ox, oy, inset, joined, has) {
     const r = Math.min(h2 - i, S * 0.32);
     for (let k = 0; k < 4; k++) {
       const sx = k & 1 ? 1 : -1, sy = k & 2 ? 1 : -1;
-      const hn = has(p + sx) && joined(p, p + sx), vn = has(p + sy * w) && joined(p, p + sy * w);
+      const inX = x + sx >= 0 && x + sx < w;   // (p ± 1 must not wrap to the next row)
+      const hn = inX && has(p + sx) && joined(p, p + sx), vn = has(p + sy * w) && joined(p, p + sy * w);
       const ex = hn ? h2 : h2 - i, ey = vn ? h2 : h2 - i;
       const pts = [cx, cy, cx + sx * ex, cy];
       if (hn && vn) {
-        if (has(p + sx + sy * w) && joined(p, p + sx + sy * w)) pts.push(cx + sx * h2, cy + sy * h2);
+        if (inX && has(p + sx + sy * w) && joined(p, p + sx + sy * w)) pts.push(cx + sx * h2, cy + sy * h2);
         else { const j = Math.max(0, i); pts.push(cx + sx * h2, cy + sy * (h2 - j), cx + sx * (h2 - j), cy + sy * (h2 - j), cx + sx * (h2 - j), cy + sy * h2); }
       } else if (!hn && !vn && r > 0) {
         // a rounded corner (a few segments: a polygon is easy to wind one way)
@@ -265,7 +266,7 @@ export function createView() {
     let z = 1, x = 0, y = 0;
     if (lift) {
       const top = L.top - 50 * L.u, room = L.H - top - lift * L.u - 10 * L.u, bh = (lv.h + DEPTH) * L.S, by = L.oy - DEPTH * L.S;
-      z = Math.min(1, room / bh);
+      z = Math.max(0.35, Math.min(1, room / bh));
       x = L.W / 2 - z * L.W / 2;
       y = top + (room - bh * z) / 2 - z * by;
     }
@@ -348,7 +349,7 @@ export function createView() {
         ctx.fillStyle = rg; ctx.fill();
         ctx.globalAlpha = 1;
         // sparkles that twinkle on it
-        if (sparks.length < 18 && Math.random() < 0.5) {
+        if (!wave.done && sparks.length < 18 && Math.random() < 0.5) {
           const p = shown[Math.floor(Math.random() * shown.length)];
           sparks.push({ x: cx(p) + (Math.random() - 0.5) * S * 0.6, y: cy(p) + (Math.random() - 0.5) * S * 0.6, t0: time, life: 0.6 + Math.random() * 0.5, r: S * (0.12 + Math.random() * 0.12) });
         }
@@ -505,5 +506,5 @@ export function createView() {
   function cellOnPage(p) { return { x: cx(p) / L.u, y: cy(p) / L.u, s: L.S / L.u }; }
   function boardBox() { return { x: L.ox / L.u, y: (L.oy - DEPTH * L.S) / L.u, w: lv.w * L.S / L.u, h: (lv.h + DEPTH) * L.S / L.u }; }
 
-  return { L, layout, setLevel, onMove, onStop, onUndo, moving, win, popped, busy, draw, cellOnPage, boardBox, colors: () => col };
+  return { L, layout, setLevel, onMove, onStop, onUndo, moving, win, popped, busy, draw, cellOnPage, boardBox, colors: () => col, camZ: () => cam.z };
 }

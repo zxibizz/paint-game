@@ -56,16 +56,20 @@ def main():
         c.ok(page.evaluate('__paint.n') == 1, 'play: level 1 on a first visit')
         page.wait_for_function('!!__paint.hint', timeout=3000)
         page.screenshot(path=str(OUT / 'hint.png'))
-        c.ok(page.evaluate('__paint.hint.d') == 0, 'the hint shows by itself on the first level: swipe right')
+        hint = page.evaluate('__paint.hint.d')
+        c.ok(page.evaluate('__paint.game.canMove(__paint.hint.d)'), 'the hint shows by itself on the first level')
 
         cdp = ctx.new_cdp_session(page)
         touch = lambda kind, px=0, py=0: cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if kind == 'touchEnd' else [{'x': px, 'y': py}]})
-        # a swipe left at the wall: nothing
-        touch('touchStart', 200, 600); touch('touchMove', 150, 600); touch('touchEnd')
+        STEP = [(30, 4), (4, 30), (-30, 4), (4, -30)]
+        # a swipe the other way, at the wall: nothing
+        dx, dy = STEP[(hint + 2) % 4]
+        touch('touchStart', 200, 500); touch('touchMove', 200 + dx, 500 + dy); touch('touchEnd')
         page.wait_for_timeout(100)
         c.ok(page.evaluate('__paint.game.moves') == 0, 'a swipe at a wall right next to the ball is not a move')
-        # a swipe right: it rolls before the finger lifts
-        touch('touchStart', 120, 600); touch('touchMove', 150, 604)
+        # the swipe the hint shows: it rolls before the finger lifts
+        dx, dy = STEP[hint]
+        touch('touchStart', 200, 500); touch('touchMove', 200 + dx, 500 + dy)
         page.wait_for_timeout(60)
         c.ok(page.evaluate('__paint.game.moves') == 1, 'the swipe rolls the ball before the finger lifts')
         touch('touchEnd')
@@ -151,6 +155,15 @@ def main():
                  f'{name}: the maze fits under the bar ({box["x"]:.0f},{box["y"]:.0f} {box["w"]:.0f}×{box["h"]:.0f}, bar {bar:.0f})')
             c.ok(box['w'] / pg.evaluate('__paint.game.lv.w') >= 20, f'{name}: cells a finger can see ({box["w"] / pg.evaluate("__paint.game.lv.w"):.0f} px)')
             pg.screenshot(path=str(OUT / f'{name}.png'))
+            if name == 'phone-side':   # the end on a screen on its side: the board stays whole and on the screen
+                pg.goto(base + '/?lang=ru&bot&level=30')
+                pg.wait_for_selector('#home:not([hidden])')
+                pg.click('#btnPlay')
+                pg.wait_for_selector('#done:not([hidden])', timeout=60000)
+                pg.wait_for_timeout(1500)
+                z = pg.evaluate('__paint.view.camZ()')
+                c.ok(0.3 <= z <= 1, f'{name}: the finished maze stays visible over the card (zoom {z:.2f})')
+                pg.screenshot(path=str(OUT / f'{name}-done.png'))
             errors.extend(more)
             pg.close()
         # (Chromium's note on the kit's double-tap guard, kit/shell.js: it cancels a touchend that a swipe made uncancelable)

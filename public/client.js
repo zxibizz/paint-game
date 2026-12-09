@@ -47,7 +47,12 @@ export function levelData(n) {
   }
   return made.get(n);
 }
-const CARD_H = 350;         // the end card's height, CSS px (the board moves up above it)
+// the room the end card takes at the bottom, CSS px (the board moves up above it): measured once it is shown, guessed
+// before (the card is smaller on a short screen, kit/ui.css)
+const cardLift = () => { const h = $('done').hidden ? Math.min(350, win.h * 0.55) : win.h - $('done').querySelector('.card').getBoundingClientRect().top; return h; };
+// the maze the long way along the screen: most levels are taller than wide, for a phone upright; on its side they
+// are turned across (a mirror over the diagonal: the same moves). Decided at the start of a level.
+const orient = (rows) => ((win.w > win.h * 1.15) === (rows.length > rows[0].length) ? transpose(rows) : rows);
 const AUTO_HINT = 10;        // levels up to this one show the hint by themselves after a pause
 const hintAfter = (n) => (n === 1 ? 0.6 : n <= 3 ? 3 : 7);
 
@@ -55,7 +60,7 @@ const hintAfter = (n) => (n === 1 ? 0.6 : n <= 3 ? 3 : 7);
 // home (a demo plays behind the title); play; pause; won (the celebration, then the card)
 let mode = 'home', game = null, data = null, index = null, n = 1, time = 0;
 let pending = null;   // the move rolling now: { m, at } — its stop comes at `at`
-let queued = -1, hint = null, hintTried = false, idleSince = 0, stuck = false, cardAt = 0, demo = null;
+let wonTimer = 0, queued = -1, hint = null, hintTried = false, idleSince = 0, stuck = false, cardAt = 0, demo = null;
 
 // ---------- screen ----------
 let c = null, back = null, fresh = true;
@@ -83,9 +88,7 @@ function hud() {
 function begin(level) {
   n = level;
   data = levelData(n);
-  // a screen on its side gets the maze across (the levels are made taller than wide, for a phone upright)
-  const side = win.w > win.h * 1.15 && data.rows.length > data.rows[0].length;
-  game = new Game(parse(side ? transpose(data.rows) : data.rows));
+  game = new Game(parse(orient(data.rows)));
   index = indexOf(game.lv);
   pending = null; queued = -1; hint = null; hintTried = false; stuck = false; idleSince = time;
   view.setLevel(game, n);
@@ -110,23 +113,27 @@ function stop() {
   view.onStop(m, time);
   sfx.stop(m.fresh.length, 1 - game.left / game.lv.free);
   if (game.won) { won(); return; }
-  // can it still be finished? (a small search from here; a big maze that runs past the cap is left alone)
-  const r = solve(game.lv, { ball: game.ball, painted: game.painted, cap: 40000, index });
   const was = stuck;
-  stuck = r.moves < 0 && !r.capped;
+  checkStuck();
   if (stuck && !was) sfx.stuck();
   hud();
   if (queued >= 0) { const d = queued; queued = -1; move(d); }
 }
+// can it still be finished? (a small search from here; a big maze that runs past the cap is left alone)
+function checkStuck() {
+  const r = solve(game.lv, { ball: game.ball, painted: game.painted, cap: 40000, index });
+  stuck = r.moves < 0 && !r.capped;
+}
 function undo() {
   if (mode !== 'play') return;
+  queued = -1;   // (first: stop() would start the queued roll, and undo would take back that one)
   if (pending) { stop(); if (mode !== 'play') return; }
   const m = game.undo();
   if (!m) return;
-  queued = -1;
   view.onUndo(m, time);
   sfx.undo();
-  stuck = false; hint = null; hintTried = false; idleSince = time;
+  hint = null; hintTried = false; idleSince = time;
+  checkStuck();
   hud();
 }
 function showHint() {
@@ -140,7 +147,7 @@ function won() {
   mode = 'won';
   $('hud').hidden = true;
   cardAt = time + view.win(game, time);
-  setTimeout(() => sfx.won(), 250);
+  wonTimer = setTimeout(() => sfx.won(), 250);
   const perfect = game.moves <= data.moves;
   if (perfect) progress.perfect[n] = 1;
   progress.level = n + 1;
@@ -154,8 +161,8 @@ function won() {
 // ---------- the home screen's demo: a level solved on its own, round and round ----------
 function demoTick() {
   if (!demo || (demo.g.won && time - demo.end > 2.6)) {
-    const k = 9 + Math.floor(Math.random() * 30), d = levelData(k), g = new Game(parse(d.rows));
-    demo = { g, sol: solve(g.lv).solution, i: 0, next: time + 1, end: 0, pending: null };
+    const k = 9 + Math.floor(Math.random() * 30), d = levelData(k), g = new Game(parse(orient(d.rows)));
+    demo = { g, sol: solve(g.lv).solution || [], i: 0, next: time + 1, end: 0, pending: null };
     view.setLevel(g, k);
     fresh = true;
   }
@@ -182,14 +189,14 @@ loop((dt, now) => {
     }
     if (mode === 'won') {
       for (let k = view.popped(time); k > 0; k--) sfx.firework();
-      if (time >= cardAt && $('done').hidden) show('done');
+      if (time >= cardAt && $('done').hidden) { show('done'); fresh = true; }   // (the camera makes room for it)
     }
   } else if (mode === 'home') demoTick();
-  if ((mode === 'pause' || (mode === 'play' && !hint && !pending)) && !view.busy(time) && !perf && !fresh) return;   // nothing moves
+  if ((mode === 'pause' || mode === 'won' || (mode === 'play' && !hint && !pending)) && !view.busy(time) && !perf && !fresh) return;   // nothing moves
   const g = mode === 'home' ? demo?.g : game;
   if (!g) return;
   fresh = false;
-  view.draw(c, g, { time, hint: mode === 'play' ? hint : null, dim: mode === 'home' ? 0.35 : 0, lift: mode === 'won' ? CARD_H + win.insets.b : 0 });
+  view.draw(c, g, { time, hint: mode === 'play' ? hint : null, dim: mode === 'home' ? 0.35 : 0, lift: mode === 'won' ? cardLift() : 0 });
   if (perf) perf.draw(c.ctx, c.W, c.H, c.dpr, `v${VERSION} ${c.dpr.toFixed(2)}x`);
   const work = performance.now() - t0;
   if (perf) perf.frame(now, work);
@@ -237,6 +244,7 @@ document.addEventListener('keydown', (e) => {
 const screens = ['home', 'pause', 'done'];
 function show(id) { for (const s of screens) $(s).hidden = s !== id; $('hud').hidden = id === 'home' || id === 'done'; }
 function showHome() {
+  clearTimeout(wonTimer);
   mode = 'home';
   show('home');
   $('homeLvl').textContent = t('level', progress.level);
@@ -244,6 +252,7 @@ function showHome() {
   updateHome();
 }
 function start(level = progress.level) {
+  clearTimeout(wonTimer);
   mode = 'play';
   begin(level);
   show(null);
@@ -251,11 +260,12 @@ function start(level = progress.level) {
 function next() { start(progress.level); }
 function pause() {
   if (mode !== 'play') return;
+  queued = -1;
   if (pending) stop();
   if (mode !== 'play') return;
   mode = 'pause'; show('pause');
 }
-function resume() { mode = 'play'; idleSince = time; show(null); }
+function resume() { mode = 'play'; idleSince = time; fresh = true; show(null); }
 
 // the levels: every one reached so far, the ones done in the fewest moves with a star
 const levels = sheet('levels', { label: t('levels'), cls: 'levels-sheet' });
@@ -286,7 +296,7 @@ on('btnResume', resume);
 on('btnHome', showHome);
 on('btnAgain', () => start(n));
 on('btnNext', next);
-on('btnReplay', () => { progress.level = n; start(n); });
+on('btnReplay', () => { progress.level = n; saveProgress(); start(n); });
 on('btnDoneHome', showHome);
 const langs = langSheet({ beforeReload: () => saveProgress() });
 const sets = settingsSheet(settings, { save: saveSettings, preview: sfx.tap });
@@ -297,7 +307,7 @@ $('btnHub').addEventListener('click', (e) => { e.preventDefault(); toHub(); });
 initNav({ inside: () => mode !== 'home' || anySheetOpen(), back: () => { if (closeTopSheet()) return; if (mode === 'won') showHome(); else pause(); } });
 on('btnSet', () => sets.open());
 on('btnPauseSet', () => sets.open());
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !bot) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !bot) pause(); if (!document.hidden) fresh = true; });   // (the canvas may have been dropped meanwhile)
 addEventListener('pagehide', () => saveProgress());
 initUpdate({ button: $('btnUpdate'), idle: () => mode === 'home' && !anySheetOpen() });
 versionLabel($('home'), VERSION);

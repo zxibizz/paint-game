@@ -227,7 +227,9 @@ export const TIERS = [
   { to: 40, w: 7, h: 9, steps: 11, moves: [7, 10], free: [20, 36], dead: 0.3, rooms: 3 },
   { to: 60, w: 8, h: 10, steps: 14, moves: [9, 13], free: [28, 48], dead: 0.5, rooms: 4 },
   { to: 90, w: 9, h: 12, steps: 17, moves: [11, 16], free: [36, 62], dead: 0.7, rooms: 6 },
-  { to: Infinity, w: 9, h: 13, steps: 21, moves: [13, 22], free: [44, 76], dead: 0.8, rooms: 8 },
+  { to: 200, w: 9, h: 13, steps: 21, moves: [13, 22], free: [44, 76], dead: 0.8, rooms: 8 },
+  // past the made levels (generated as they come): at least as long as the last made ones
+  { to: Infinity, w: 9, h: 13, steps: 26, moves: [16, 24], free: [48, 80], dead: 0.85, rooms: 8 },
 ];
 export const tierOf = (n) => TIERS.find((t) => n <= t.to);
 

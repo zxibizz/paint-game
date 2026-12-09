@@ -15,8 +15,8 @@ export const HAND = [
 ];
 
 const args = process.argv.slice(2);
-const COUNT = Number(args.find((a) => /^\d+$/.test(a)) || 200);
 const show = args.includes('--show') ? Number(args[args.indexOf('--show') + 1]) : 0;
+const COUNT = Number(args.find((a, i) => /^\d+$/.test(a) && args[i - 1] !== '--show') || 200);
 
 function measure(rows, tier) {
   const lv = parse(rows);
