@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" class="loading">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#2a1d55">
+<meta name="description" content="">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Paint">
+<title>Paint</title>
+<link rel="manifest" href="manifest.webmanifest">
+<script>if (navigator.standalone === true) document.documentElement.classList.add('pwa');   // before the first paint: see kit/shell.js</script>
+<link rel="icon" href="icons/favicon-64.png" sizes="64x64">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="kit/ui.css">
+<style>
+  /* the game's colours and its own screens; the shell's rules are in kit/ui.css */
+  :root { --bg: #2a1d55; --glass: rgba(255, 250, 244, .95); --ink: #241c3a; --cta: #ffcf3f; --cta-edge: #c98d00; --paint: #ff6b5a; }
+  /* buttons and pills over the game: deep violet glass */
+  .hud .ib.solid, .hud .pill, #home .ib.solid:not(.upd), #home .pill {
+    background: linear-gradient(rgba(70, 52, 140, .82), rgba(34, 22, 78, .86)); color: #fff4dc;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22), inset 0 3px 0 rgba(255, 255, 255, .08), 0 3px 0 rgba(0, 0, 0, .3), 0 6px 14px rgba(0, 0, 0, .25); }
+  #home h1 { margin: 7vh 0 0; font-size: clamp(38px, min(14vw, 14vh), 96px); white-space: nowrap; font-weight: 900; letter-spacing: -.02em; color: #fff;
+    text-shadow: 0 .05em 0 #ffd9a0, 0 .1em 0 #ff7a6b, 0 .15em 0 #7a2f8e, 0 .22em .35em rgba(10, 0, 30, .6); }
+  #home .row { margin-top: 18px; display: flex; gap: 12px; align-items: center; }
+  #home .cta { margin: auto; translate: 0 8vh; }
+  #home .under { margin-bottom: 4vh; }
+  @media (max-height: 460px) { #home h1 { margin-top: 1vh; } #home .cta { translate: none; } }
+  .hud { justify-content: space-between; align-items: center; }
+  .hud .mid { position: absolute; left: 50%; translate: -50% 0; pointer-events: none; font-weight: 900; font-size: 19px; }
+  .hud .tools { display: flex; gap: 10px; }
+  .hud .tools .ib { font-size: 24px; }
+  .pill .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--paint); box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .2), inset 2px 2px 0 rgba(255, 255, 255, .35); }
+  /* the undo button calls when the maze can no longer be finished */
+  #btnUndo.pulse { background: linear-gradient(#ffe27a, #ffbf1f) !important; color: #5a3a00 !important; animation: pt-pulse 1s ease-in-out infinite; }
+  @keyframes pt-pulse { 50% { scale: 1.16; box-shadow: 0 0 0 8px rgba(255, 210, 60, .35), 0 3px 0 rgba(0, 0, 0, .3); } }
+  /* the end of a level: the card low, the picture above it */
+  #done { justify-content: flex-end; }
+  #done .card { margin: 0 auto 2vh; gap: 6px; }
+  .won { font-size: 34px; font-weight: 900; color: var(--ink); line-height: 1.1; text-align: center; }
+  .sub { font-size: 18px; font-weight: 800; color: rgba(36, 28, 58, .6); }
+  .perfect { display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 99px; font-weight: 900; font-size: 17px;
+    background: linear-gradient(#ffe27a, #ffbf1f); color: #5a3a00; box-shadow: 0 3px 0 #c98a00; animation: pt-pop .5s cubic-bezier(.2, 1.7, .4, 1) both .2s; }
+  @keyframes pt-pop { from { transform: scale(.2) rotate(-12deg); opacity: 0; } }
+  /* the levels sheet */
+  .levels-sheet .card { width: min(380px, 100%); max-height: min(80vh, 640px); }
+  .levels-sheet h2 { margin: 0; font-size: 22px; color: var(--ink); }
+  .lvgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; overflow-y: auto; padding: 6px 4px 10px; align-self: stretch; }
+  .lv { aspect-ratio: 1; border-radius: 16px; font: 900 19px/1 inherit; font-family: inherit; color: var(--ink); background: #f1ebff;
+    box-shadow: inset 0 -3px 0 rgba(60, 40, 120, .18); position: relative; }
+  .lv.cur { background: var(--cta); box-shadow: inset 0 -3px 0 var(--cta-edge); }
+  .lv.star::after { content: '★'; position: absolute; top: -6px; right: -4px; font-size: 16px; color: #f5b400; text-shadow: 0 1px 0 #8a5a00; }
+</style>
+</head>
+<body>
+<div class="hud" id="hud" hidden>
+  <button class="ib solid" id="btnPause" data-t-aria="kit.pause"><svg><use href="#i-pause"/></svg></button>
+  <span class="pill mid num"><span class="dot"></span><span id="lvl">1</span></span>
+  <span class="tools">
+    <button class="ib solid" id="btnHint" data-t-aria="hint"><svg><use href="#i-bulb"/></svg></button>
+    <button class="ib solid" id="btnUndo" data-t-aria="undo" disabled><svg><use href="#i-undo"/></svg></button>
+  </span>
+</div>
+
+<main id="home" class="screen" hidden>
+  <div class="bar">
+    <span><a class="ib solid" id="btnHub" href="../" data-t-aria="hub" hidden><svg><use href="#i-back"/></svg></a></span>
+    <span class="tools">
+      <button class="ib solid upd" id="btnUpdate" data-t-aria="kit.update" hidden><svg><use href="#i-update"/></svg></button>
+      <button class="ib solid" id="btnLang" data-t-aria="lang.title"><svg><use href="#i-globe"/></svg></button>
+      <button class="ib solid" id="btnSet" data-t-aria="kit.settings"><svg><use href="#i-gear"/></svg></button>
+    </span>
+  </div>
+  <h1 data-t="app.name">Paint</h1>
+  <div class="row">
+    <span class="pill num"><svg><use href="#i-brush"/></svg><span id="homeLvl">1</span></span>
+  </div>
+  <button class="cta" id="btnPlay" data-t-aria="kit.play"><svg><use href="#i-play"/></svg></button>
+  <div class="row under">
+    <button class="ib solid" id="btnLevels" data-t-aria="levels"><svg><use href="#i-grid"/></svg></button>
+  </div>
+</main>
+
+<section id="pause" class="screen tint" hidden>
+  <div class="card" role="dialog" aria-modal="true">
+    <button class="cta" id="btnResume" data-t-aria="kit.resume"><svg><use href="#i-play"/></svg></button>
+    <div class="acts">
+      <button class="ob" id="btnHome" data-t-aria="kit.home"><svg><use href="#i-home"/></svg></button>
+      <button class="ob" id="btnAgain" data-t-aria="kit.startOver"><svg><use href="#i-again"/></svg></button>
+      <button class="ob" id="btnPauseSet" data-t-aria="kit.settings"><svg><use href="#i-gear"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<section id="done" class="screen" hidden>
+  <div class="card" role="dialog" aria-modal="true">
+    <div class="won" data-t="won">Painted!</div>
+    <div class="sub num" id="doneLvl">1</div>
+    <span class="perfect" id="perfect" hidden><svg><use href="#i-star"/></svg><span data-t="perfect">No extra moves!</span></span>
+    <button class="cta" id="btnNext" data-t-aria="next"><svg><use href="#i-play"/></svg></button>
+    <div class="acts">
+      <button class="ob" id="btnDoneHome" data-t-aria="kit.home"><svg><use href="#i-home"/></svg></button>
+      <button class="ob" id="btnReplay" data-t-aria="kit.startOver"><svg><use href="#i-again"/></svg></button>
+    </div>
+  </div>
+</section>
+<script type="module" src="client.js"></script>
+</body>
+</html>
