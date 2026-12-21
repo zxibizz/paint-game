@@ -21,6 +21,7 @@ import { perfStrip } from './kit/perf.js';
 import { Game, parse, solve, roll, generate, tierOf, indexOf, transpose } from './core.js';
 import { LEVELS } from './levels.js';
 import { createView } from './view.js';
+import { nameCanvas } from './paper.js';
 import { sfx } from './sounds.js';
 
 addIcons({ brush: 'M7 14c-1.66 0-3 1.34-3 3 0 1.31-1.16 2-2 2 .92 1.22 2.49 2 4 2 2.21 0 4-1.79 4-4 0-1.66-1.34-3-3-3zm13.71-9.37-1.34-1.34a.996.996 0 0 0-1.41 0L9 12.25 11.75 15l8.96-8.96a.996.996 0 0 0 0-1.41z' });
@@ -73,7 +74,22 @@ function resize() {
   c = makeCanvas(document.body, c, density);
   back = makeCanvas(document.body, back, { ...density, id: 'back' });   // (the first time it goes first in the page: under)
   view.layout(c, win, back);
+  place();
   fresh = true;
+}
+// where the maze stands: under the bar; the home screen's demo — in the place left for it there (#room)
+function place() {
+  if (mode !== 'home' || $('home').hidden) { view.room(null); return; }
+  const name = document.querySelector('#home h1'), st = getComputedStyle(name);
+  nameCanvas(name.firstChild, t('app.name'), parseFloat(st.fontSize), st.fontFamily, c.dpr);
+  const q = $('room').getBoundingClientRect(), i = win.insets;
+  view.room({ top: q.top - i.t, bottom: win.h - q.bottom - i.b, left: q.left + 14, right: win.w - q.right + 14 });
+}
+// the name: drawn as cut paper, its size from the styles by the number of its letters
+{
+  const h = document.querySelector('#home h1'), name = t('app.name');
+  h.style.setProperty('--n', Math.max(6, [...name].length)); h.setAttribute('aria-label', name);
+  h.replaceChildren(document.createElement('canvas'));
 }
 initShell({ resize });
 const perf = perfStrip();
@@ -163,7 +179,7 @@ function demoTick() {
   if (!demo || (demo.g.won && time - demo.end > 2.6)) {
     const k = 9 + Math.floor(Math.random() * 30), d = levelData(k), g = new Game(parse(orient(d.rows)));
     demo = { g, sol: solve(g.lv).solution || [], i: 0, next: time + 1, end: 0, pending: null };
-    view.setLevel(g, k);
+    view.setLevel(g, k, progress.level);   // (in the world the player is in)
     fresh = true;
   }
   const D = demo;
@@ -196,7 +212,7 @@ loop((dt, now) => {
   const g = mode === 'home' ? demo?.g : game;
   if (!g) return;
   fresh = false;
-  view.draw(c, g, { time, hint: mode === 'play' ? hint : null, dim: mode === 'home' ? 0.35 : 0, lift: mode === 'won' ? cardLift() : 0 });
+  view.draw(c, g, { time, hint: mode === 'play' ? hint : null, lift: mode === 'won' ? cardLift() : 0 });
   if (perf) perf.draw(c.ctx, c.W, c.H, c.dpr, `v${VERSION} ${c.dpr.toFixed(2)}x`);
   const work = performance.now() - t0;
   if (perf) perf.frame(now, work);
@@ -248,14 +264,16 @@ function showHome() {
   mode = 'home';
   show('home');
   $('homeLvl').textContent = t('level', progress.level);
+  place();
   demo = null;
   updateHome();
 }
 function start(level = progress.level) {
   clearTimeout(wonTimer);
   mode = 'play';
-  begin(level);
   show(null);
+  place();
+  begin(level);
 }
 function next() { start(progress.level); }
 function pause() {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#2a1d55">
+<meta name="theme-color" content="#286d80">
 <meta name="description" content="">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,40 +18,50 @@
 <link rel="stylesheet" href="kit/ui.css">
 <style>
   /* the game's colours and its own screens; the shell's rules are in kit/ui.css */
-  :root { --bg: #2a1d55; --glass: rgba(255, 250, 244, .95); --ink: #241c3a; --cta: #ffcf3f; --cta-edge: #c98d00; --paint: #ff6b5a; }
-  /* buttons and pills over the game: deep violet glass */
-  .hud .ib.solid, .hud .pill, #home .ib.solid:not(.upd), #home .pill {
-    background: linear-gradient(rgba(70, 52, 140, .82), rgba(34, 22, 78, .86)); color: #fff4dc;
-    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22), inset 0 3px 0 rgba(255, 255, 255, .08), 0 3px 0 rgba(0, 0, 0, .3), 0 6px 14px rgba(0, 0, 0, .25); }
-  #home h1 { margin: 7vh 0 0; font-size: clamp(38px, min(14vw, 14vh), 96px); white-space: nowrap; font-weight: 900; letter-spacing: -.02em; color: #fff;
-    text-shadow: 0 .05em 0 #ffd9a0, 0 .1em 0 #ff7a6b, 0 .15em 0 #7a2f8e, 0 .22em .35em rgba(10, 0, 30, .6); }
-  #home .row { margin-top: 18px; display: flex; gap: 12px; align-items: center; }
-  #home .cta { margin: auto; translate: 0 8vh; }
-  #home .under { margin-bottom: 4vh; }
-  @media (max-height: 460px) { #home h1 { margin-top: 1vh; } #home .cta { translate: none; } }
+  :root { --bg: #286d80; --glass: rgba(255, 250, 238, .98); --ink: #1d4459; --cta: #ff5a4e; --cta-ink: #fff6e2; --cta-edge: #c0342c; --accent: #2c8c98; --paint: #ff5a4e;
+    --lift: 0 2px 0 rgba(10, 28, 48, .16), 1px 5px 11px rgba(10, 28, 48, .34); }
+  /* buttons and pills over the game: cut from the board's cream paper */
+  .hud .ib.solid, .hud .pill, #home .ib.solid:not(.upd), #home .pill { background: #fff6e2; color: var(--ink); box-shadow: var(--lift); }
+  /* the name is drawn (nameCanvas in paper.js) at the size set here */
+  #home h1 { pointer-events: none; margin: 3vh 0 0; font-size: clamp(34px, min(calc(112vw / var(--n, 7)), 13vh), 92px); line-height: 1; white-space: nowrap; }
+  #home h1 canvas { position: static; }
+  #home .row { margin-top: 14px; display: flex; gap: 12px; align-items: center; }
+  #room { flex: 1; align-self: stretch; min-height: 0; margin: 18px 0; }   /* the demo's place (client.js measures it) */
+  #home .cta { margin: 0 auto; flex: none; }
+  #home .under { margin: 22px 0 4vh; }
+  @media (max-height: 640px) { #home h1 { margin-top: -14px; } #home .row { margin-top: 2px; } #room { margin: 8px 0; } #home .cta { width: 84px; height: 84px; font-size: 48px; } #home .under { margin: 14px 0 0; } }
+  /* on its side: the demo on the left, the name and the buttons on the right */
+  @media (max-height: 520px) and (orientation: landscape) {
+    #home > :not(.bar):not(#room):not(.ver) { translate: 20vw 0; }
+    #home h1 { margin-top: -30px; font-size: clamp(30px, min(calc(46vw / var(--n, 7)), 16vh), 72px); }
+    #home .row { margin-top: 4px; }
+    #room { position: absolute; left: max(5vw, env(safe-area-inset-left)); width: 40vw; top: 16px; bottom: max(16px, env(safe-area-inset-bottom)); margin: 0; }
+    #home .cta { margin: auto; } #home .under { margin: 0 0 1vh; }
+  }
+  .screen.tint { background: rgba(14, 44, 60, .42); }
   .hud { justify-content: space-between; align-items: center; }
-  .hud .mid { position: absolute; left: 50%; translate: -50% 0; pointer-events: none; font-weight: 900; font-size: 19px; }
+  .hud .mid { pointer-events: none; white-space: nowrap; font-weight: 900; font-size: 19px; }
   .hud .tools { display: flex; gap: 10px; }
   .hud .tools .ib { font-size: 24px; }
   .pill .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--paint); box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .2), inset 2px 2px 0 rgba(255, 255, 255, .35); }
   /* the undo button calls when the maze can no longer be finished */
-  #btnUndo.pulse { background: linear-gradient(#ffe27a, #ffbf1f) !important; color: #5a3a00 !important; animation: pt-pulse 1s ease-in-out infinite; }
-  @keyframes pt-pulse { 50% { scale: 1.16; box-shadow: 0 0 0 8px rgba(255, 210, 60, .35), 0 3px 0 rgba(0, 0, 0, .3); } }
+  #btnUndo.pulse { background: #ffc52e !important; color: var(--ink) !important; animation: pt-pulse 1s ease-in-out infinite; }
+  @keyframes pt-pulse { 50% { scale: 1.16; box-shadow: 0 0 0 8px rgba(255, 197, 46, .4), var(--lift); } }
   /* the end of a level: the card low, the picture above it */
   #done { justify-content: flex-end; }
   #done .card { margin: 0 auto 2vh; gap: 6px; }
   .won { font-size: 34px; font-weight: 900; color: var(--ink); line-height: 1.1; text-align: center; }
-  .sub { font-size: 18px; font-weight: 800; color: rgba(36, 28, 58, .6); }
+  .sub { font-size: 18px; font-weight: 800; color: rgba(29, 68, 89, .7); }
   .perfect { display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 99px; font-weight: 900; font-size: 17px;
-    background: linear-gradient(#ffe27a, #ffbf1f); color: #5a3a00; box-shadow: 0 3px 0 #c98a00; animation: pt-pop .5s cubic-bezier(.2, 1.7, .4, 1) both .2s; }
+    background: #ffc52e; color: var(--ink); box-shadow: var(--lift); animation: pt-pop .5s cubic-bezier(.2, 1.7, .4, 1) both .2s; }
   @keyframes pt-pop { from { transform: scale(.2) rotate(-12deg); opacity: 0; } }
   /* the levels sheet */
   .levels-sheet .card { width: min(380px, 100%); max-height: min(80vh, 640px); }
   .levels-sheet h2 { margin: 0; font-size: 22px; color: var(--ink); }
   .lvgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; overflow-y: auto; padding: 6px 4px 10px; align-self: stretch; }
-  .lv { aspect-ratio: 1; border-radius: 16px; font: 900 19px/1 inherit; font-family: inherit; color: var(--ink); background: #f1ebff;
-    box-shadow: inset 0 -3px 0 rgba(60, 40, 120, .18); position: relative; }
-  .lv.cur { background: var(--cta); box-shadow: inset 0 -3px 0 var(--cta-edge); }
+  .lv { aspect-ratio: 1; border-radius: 16px; font: 900 19px/1 inherit; font-family: inherit; color: var(--ink); background: #cfe8e3;
+    box-shadow: 0 2px 0 rgba(10, 28, 48, .16); position: relative; }
+  .lv.cur { background: var(--cta); color: var(--cta-ink); }
   .lv.star::after { content: '★'; position: absolute; top: -6px; right: -4px; font-size: 16px; color: #f5b400; text-shadow: 0 1px 0 #8a5a00; }
 </style>
 </head>
@@ -78,6 +88,7 @@
   <div class="row">
     <span class="pill num"><svg><use href="#i-brush"/></svg><span id="homeLvl">1</span></span>
   </div>
+  <div id="room"></div>
   <button class="cta" id="btnPlay" data-t-aria="kit.play"><svg><use href="#i-play"/></svg></button>
   <div class="row under">
     <button class="ib solid" id="btnLevels" data-t-aria="levels"><svg><use href="#i-grid"/></svg></button>

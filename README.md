@@ -27,8 +27,10 @@ moves, open rooms, the share of dead states), prefers mazes that fill their box,
 - `public/` — the game, served as it is (no build step):
   - `core.js` — the rules with no browser (the roll, the paint, undo), the solver, the generator and the tiers;
     `levels.js` — the made levels (`tools/levels.mjs` writes it);
-  - `view.js` — the drawing: the maze from above with raised walls, the paint that spreads, the ball, the hint, the
-    rainbow, the fireworks; `sounds.js` — recorded rolls, splats and fireworks (`sfx/`, CC0, see `CREDITS.md`);
+  - `view.js` — the drawing, a deep papercut: the maze sunk through sheets of paper, the strip of paint behind the
+    ball, the hint, the colours and the confetti at the end; `paper.js` — what it is cut from: the sheets, the outlines
+    of cells, the paints and the worlds (backdrop and steps, a new one every ten levels), the game's name;
+    `sounds.js` — recorded rolls, splats and fireworks (`sfx/`, CC0, see `CREDITS.md`);
     `client.js` — screens and input;
   - `hubnav.js` — the phone's "back" inside the games hub; `lang.js` and `lang/<code>.js` — the game's words in 13 languages;
   - `version.js`, `sw.js` — the version and the offline cache (`tools/release.mjs` writes both);
